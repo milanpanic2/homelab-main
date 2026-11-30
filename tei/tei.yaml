@@ -1,0 +1,114 @@
+# Hugging Face Text Embeddings Inference (TEI) — CPU-only embedder.
+#   tei-embed — Qwen/Qwen3-Embedding-0.6B  (/embed, OpenAI-compatible /v1/embeddings)
+#
+# The reranker does NOT run here: cross-encoding every query over top-k candidates is too
+# slow on CPU, so it runs on the GPU instead (host-side, alongside the main model). This
+# file is the embedder only.
+#
+# Image notes (verified 2026-11-30):
+#   - cpu-1.10 (v1.10.0, 2026-11-25) is required: it carries the fix for the Qwen3
+#     equal-length-batch causal-mask bug (PR #883) that silently returned wrong embeddings
+#     on 1.9.x, plus #953 reducing Qwen3 attention peak memory. Do NOT downgrade to cpu-1.9.
+#   - The ipex image is Intel-only; this is AMD, so the plain cpu build is used.
+#   - fp32 is the only CPU dtype. /data is the default HF cache, backed by a local-path PVC.
+#   - --max-batch-tokens 4096 caps the attention matrix (heads x len^2 x 4B) so one long
+#     document can't OOM the pod; with --auto-truncate longer inputs are truncated to fit.
+#   - *_NUM_THREADS=8 matches limits.cpu: the math lib otherwise spawns one thread per
+#     visible core (32) against an 8-CPU quota, causing CFS throttling.
+#
+# Retrieval quality: prefix QUERIES, not documents. On /embed pass
+# {"inputs": "...", "prompt_name": "query"}; on /v1/embeddings prepend the instruction
+# yourself. Do not set --default-prompt-name (it would prefix documents too).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tei
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: tei-embed-cache
+  namespace: tei
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tei-embed
+  namespace: tei
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: tei-embed
+  template:
+    metadata:
+      labels:
+        app: tei-embed
+    spec:
+      containers:
+        - name: tei
+          image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.10
+          args:
+            - "--model-id"
+            - "Qwen/Qwen3-Embedding-0.6B"
+            - "--dtype"
+            - "float32"
+            - "--max-batch-tokens"
+            - "4096"
+            - "--auto-truncate"
+          env:
+            - name: OMP_NUM_THREADS
+              value: "8"
+            - name: MKL_NUM_THREADS
+              value: "8"
+            - name: RAYON_NUM_THREADS
+              value: "8"
+          resources:
+            requests:
+              cpu: "2"
+              memory: "3Gi"
+            limits:
+              cpu: "8"
+              memory: "6Gi"
+          ports:
+            - containerPort: 80
+          startupProbe:
+            # First boot downloads ~2.4Gi of weights; allow up to 10 min before readiness.
+            httpGet:
+              path: /health
+              port: 80
+            periodSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 80
+            periodSeconds: 10
+          volumeMounts:
+            - name: cache
+              mountPath: /data
+      volumes:
+        - name: cache
+          persistentVolumeClaim:
+            claimName: tei-embed-cache
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tei-embed
+  namespace: tei
+spec:
+  selector:
+    app: tei-embed
+  ports:
+    - port: 8080
+      targetPort: 80

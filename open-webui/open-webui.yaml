@@ -33,7 +33,8 @@ spec:
           image: ghcr.io/open-webui/open-webui:main
           env:
             - name: OPENAI_API_BASE_URL
-              value: "http://llama-server.llama-server.svc:8090/v1"
+              # value: "http://llama-server.llama-server.svc:8090/v1"
+              value: "http://hyperqwen.vllm.svc:18022/v1"
             - name: OPENAI_API_KEY
               value: "unused"
           resources:

@@ -1,0 +1,148 @@
+# HyperQwen (syv-ai, vLLM under the hood) serving the Swift uncensored Qwen3.8-27B.
+# Model:   TyroneNel/Swift-Qwen3.8-27B-Uncensored-W4A16-fast
+#   - W4A16 (AutoRound int4 g128 body; int4-GPTQ lm_head + MTP head) -> right for Ampere/3090.
+#   - Ships the MTP draft head, so SPEC=mtp enables speculative decoding (great for the
+#     low-concurrency homelab case; turn SPEC off if you ever run many concurrent users,
+#     where MTP competes with continuous batching for compute).
+#
+# MANUAL DEPLOY (like vllm.yaml) — not under ArgoCD. GPU is shared with the KDE desktop:
+#   1. Stop the host llama-server first (it holds ~19Gi; both big models can't fit in 24Gi).
+#   2. kubectl apply -f vllm/hyperqwen.yaml   (first boot downloads ~16Gi — give it time)
+#   3. nvidia-smi — see free VRAM, then size the GPU reranker into what's left.
+#
+# ASSUMPTIONS TO VERIFY on first boot (HyperQwen is documented as a docker-compose stack;
+# this flattens it to one Deployment, so confirm via `kubectl logs`):
+#   - The image entrypoint reads MODEL/SPEC/CTX/PORT from env and serves directly (i.e. it
+#     does NOT require `docker compose --profile single`). If it fails to start, the fallback
+#     is plain vLLM — the model card documents it exactly:
+#       vllm serve TyroneNel/Swift-Qwen3.8-27B-Uncensored-W4A16-fast --max-model-len 32768 --reasoning-parser qwen3
+#     (swap the image to vllm/vllm-openai:latest and use args instead of these env vars).
+#   - PORT honored (docker docs say default 18020). CTX=fast keeps KV cache small on a shared
+#     card; raise to long/huge after measuring VRAM. GPU_UTIL is fraction of the full 24Gi.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vllm
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hyperqwen-models
+  namespace: vllm
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 40Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hyperqwen-cache
+  namespace: vllm
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hyperqwen
+  namespace: vllm
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: hyperqwen
+  template:
+    metadata:
+      labels:
+        app: hyperqwen
+    spec:
+      runtimeClassName: nvidia
+      initContainers:
+        # Pre-populate the models volume; HyperQwen's MODEL= expects a local path, not a repo id.
+        # Idempotent: hf download skips files already present on restart.
+        - name: fetch-model
+          image: python:3.12-slim
+          env:
+            - name: HF_HUB_ENABLE_HF_TRANSFER
+              value: "1"
+          command:
+            - sh
+            - -c
+            - |
+              pip install -q "huggingface_hub[hf_transfer]" && \
+              hf download TyroneNel/Swift-Qwen3.8-27B-Uncensored-W4A16-fast \
+                --local-dir /app/models/Swift-Qwen3.8-27B-Uncensored-W4A16-fast
+          volumeMounts:
+            - name: models
+              mountPath: /app/models
+      containers:
+        - name: hyperqwen
+          image: ghcr.io/syv-ai/hyperqwen:latest
+          env:
+            - name: MODEL
+              value: /app/models/Swift-Qwen3.8-27B-Uncensored-W4A16-fast
+            - name: SPEC
+              value: "mtp"          # speculative decoding via the int4 MTP head; empty to disable
+            - name: PREFIX_CACHE
+              value: "1"
+            - name: CTX
+              value: "fast"         # fast | long | huge — raise once VRAM headroom is known
+            - name: MAX_LEN
+              value: "32768"        # CTX=fast alone gave 64K, which overran KV cache (only
+                                    # ~3.3Gi left after weights -> ~40K max). 32K fits and
+                                    # keeps GPU_UTIL low so the reranker still has VRAM.
+            - name: GPU_UTIL
+              value: "0.80"         # fraction of 24Gi; leaves room for desktop + reranker
+            - name: PORT
+              value: "18020"
+          ports:
+            - containerPort: 18020
+          resources:
+            requests:
+              cpu: "2"
+              memory: "8Gi"
+            limits:
+              cpu: "8"
+              memory: "24Gi"
+              nvidia.com/gpu: 1
+          volumeMounts:
+            - name: models
+              mountPath: /app/models
+            - name: cache
+              mountPath: /cache
+            - name: dshm
+              mountPath: /dev/shm
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: hyperqwen-models
+        - name: cache
+          persistentVolumeClaim:
+            claimName: hyperqwen-cache
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 8Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hyperqwen
+  namespace: vllm
+spec:
+  selector:
+    app: hyperqwen
+  ports:
+    - port: 18020
+      targetPort: 18020
