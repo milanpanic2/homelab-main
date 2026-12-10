@@ -1,0 +1,89 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tei
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: tei-rerank-cache
+  namespace: tei
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tei-rerank
+  namespace: tei
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: tei-rerank
+  template:
+    metadata:
+      labels:
+        app: tei-rerank
+    spec:
+      runtimeClassName: nvidia
+      containers:
+        - name: tei
+          image: ghcr.io/huggingface/text-embeddings-inference:86-1.10
+          args:
+            - "--model-id"
+            - "BAAI/bge-reranker-v2-m3"
+            - "--auto-truncate"
+            - "--max-batch-tokens"
+            - "4096"
+          env:
+            - name: NVIDIA_VISIBLE_DEVICES
+              value: "all"
+            - name: NVIDIA_DRIVER_CAPABILITIES
+              value: "compute,utility"
+          resources:
+            requests:
+              cpu: "1"
+              memory: "2Gi"
+            limits:
+              cpu: "4"
+              memory: "6Gi"
+          ports:
+            - containerPort: 80
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 80
+            periodSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 80
+            periodSeconds: 10
+          volumeMounts:
+            - name: cache
+              mountPath: /data
+      volumes:
+        - name: cache
+          persistentVolumeClaim:
+            claimName: tei-rerank-cache
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tei-rerank
+  namespace: tei
+spec:
+  selector:
+    app: tei-rerank
+  ports:
+    - port: 8080
+      targetPort: 80

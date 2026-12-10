@@ -1,24 +1,3 @@
-# Hugging Face Text Embeddings Inference (TEI) — CPU-only embedder.
-#   tei-embed — Qwen/Qwen3-Embedding-0.6B  (/embed, OpenAI-compatible /v1/embeddings)
-#
-# The reranker does NOT run here: cross-encoding every query over top-k candidates is too
-# slow on CPU, so it runs on the GPU instead (host-side, alongside the main model). This
-# file is the embedder only.
-#
-# Image notes (verified 2026-11-30):
-#   - cpu-1.10 (v1.10.0, 2026-11-25) is required: it carries the fix for the Qwen3
-#     equal-length-batch causal-mask bug (PR #883) that silently returned wrong embeddings
-#     on 1.9.x, plus #953 reducing Qwen3 attention peak memory. Do NOT downgrade to cpu-1.9.
-#   - The ipex image is Intel-only; this is AMD, so the plain cpu build is used.
-#   - fp32 is the only CPU dtype. /data is the default HF cache, backed by a local-path PVC.
-#   - --max-batch-tokens 4096 caps the attention matrix (heads x len^2 x 4B) so one long
-#     document can't OOM the pod; with --auto-truncate longer inputs are truncated to fit.
-#   - *_NUM_THREADS=8 matches limits.cpu: the math lib otherwise spawns one thread per
-#     visible core (32) against an 8-CPU quota, causing CFS throttling.
-#
-# Retrieval quality: prefix QUERIES, not documents. On /embed pass
-# {"inputs": "...", "prompt_name": "query"}; on /v1/embeddings prepend the instruction
-# yourself. Do not set --default-prompt-name (it would prefix documents too).
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -82,7 +61,6 @@ spec:
           ports:
             - containerPort: 80
           startupProbe:
-            # First boot downloads ~2.4Gi of weights; allow up to 10 min before readiness.
             httpGet:
               path: /health
               port: 80
