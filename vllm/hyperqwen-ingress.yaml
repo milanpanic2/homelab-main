@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: hyperqwen
+  namespace: vllm
+  annotations:
+    cert-manager.io/cluster-issuer: homelab-ca-issuer
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: hyperqwen.homelab.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: hyperqwen
+                port:
+                  number: 18020
+  tls:
+    - secretName: hyperqwen-tls
+      hosts:
+        - hyperqwen.homelab.com

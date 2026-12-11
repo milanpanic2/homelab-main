@@ -16,6 +16,7 @@ Garage's one-time setup.
   - [Rotating the DB password](#rotating-the-db-password)
   - [Secrets](#secrets)
   - [Manual deployments (outside ArgoCD)](#manual-deployments-outside-argocd)
+- [RBAC setup](#rbac)
 - [Debugging (k9s)](#debugging-k9s)
 - [Reference — sync waves](#reference--sync-waves)
 
@@ -241,6 +242,56 @@ Open WebUI — chat UI against vLLM:
 
 ```bash
 kubectl apply -f ~/cluster/manifests/vllm/open-webui.yaml
+```
+
+## RBAC
+
+Scoped access for guests: the `rbac/` app (ArgoCD) creates a `portforward-user`
+ServiceAccount (in `guest-access`) allowed to `kubectl port-forward` **only** in the
+`apps` namespace. Mint them a kubeconfig carrying that SA's token — never your admin one.
+Network side: the guest must be in `group:k8s-users` in the Tailscale ACL (reaches
+`:6443`); DNS/ingress-only guests go in `group:homelab-web`.
+
+```bash
+# 1. mint a 30-day token for the limited SA
+TOKEN=$(kubectl -n guest-access create token portforward-user --duration=720h)
+
+# 2. grab the cluster CA (so their kubectl/k9s trusts the API server)
+CA=$(kubectl config view --raw -o jsonpath='{.clusters[0].cluster.certificate-authority-data}')
+
+# 3. wrap it all into guest.kubeconfig (server uses the nixos-1 MagicDNS name, a cert SAN)
+cat > guest.kubeconfig <<EOF
+apiVersion: v1
+kind: Config
+clusters:
+- name: homelab
+  cluster:
+    server: https://100.93.156.114:6443
+    certificate-authority-data: ${CA}
+users:
+- name: portforward-user
+  user:
+    token: ${TOKEN}
+contexts:
+- name: homelab
+  context:
+    cluster: homelab
+    user: portforward-user
+    namespace: apps
+current-context: homelab
+EOF
+```
+
+Give `guest.kubeconfig` to the guest (it's a credential — send it securely). On their PC:
+
+```bash
+# simplest — drop it at the default path, then kubectl/k9s need no flags
+mkdir -p ~/.kube && cp guest.kubeconfig ~/.kube/config
+kubectl -n apps port-forward svc/open-webui 8080:8080
+k9s
+
+# or keep it separate without overwriting an existing ~/.kube/config
+export KUBECONFIG=~/guest.kubeconfig
 ```
 
 ## Debugging (k9s)
