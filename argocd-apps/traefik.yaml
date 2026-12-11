@@ -19,8 +19,6 @@ spec:
           value: "true"
         - name: service.type
           value: LoadBalancer
-        - name: service.spec.loadBalancerIP
-          value: "192.168.8.10"
         - name: ingressRoute.dashboard.enabled
           value: "true"
         - name: ingressRoute.dashboard.matchRule

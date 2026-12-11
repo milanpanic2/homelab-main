@@ -37,7 +37,7 @@ spec:
               DOMAIN: forgejo.homelab.com
               ROOT_URL: https://forgejo.homelab.com
               SSH_DOMAIN: forgejo.homelab.com
-              SSH_PORT: 22
+              SSH_PORT: 2222
               SSH_LISTEN_PORT: 2222
             database:
               DB_TYPE: postgres
@@ -63,10 +63,8 @@ spec:
         service:
           ssh:
             type: LoadBalancer
-            port: 22
+            port: 2222
             targetPort: 2222
-            annotations:
-              metallb.universe.tf/address-pool: homelab-pool
         postgresql:
           enabled: false
         postgresql-ha:

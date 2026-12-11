@@ -294,8 +294,8 @@ kubectl get pods -A
 | Wave | Contents |
 |------|----------|
 | -1   | namespaces |
-| 0    | operators — cert-manager, CNPG, MetalLB, Reflector, Strimzi |
-| 1    | configs + DB — argocd-config, cert-manager-config, forgejo-config, metallb-config, traefik, postgres |
+| 0    | operators — cert-manager, CNPG, Reflector, Strimzi |
+| 1    | configs + DB — argocd-config, cert-manager-config, forgejo-config, traefik, postgres |
 | 2    | forgejo, garage, kafka, searxng, valkey |
 | 3    | apps — auth (Keycloak), crw, garage-webui, llm-agents, open-webui, web-scraper; monitoring — alloy, grafana, loki, prometheus, tempo |
 | 4    | monitoring-config |
