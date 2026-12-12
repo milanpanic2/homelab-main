@@ -33,10 +33,14 @@ spec:
           image: ghcr.io/open-webui/open-webui:main
           env:
             - name: OPENAI_API_BASE_URL
-              # value: "http://llama-server.llama-server.svc:8090/v1"
               value: "http://hyperqwen.vllm.svc:18020/v1"
             - name: OPENAI_API_KEY
               value: "unused"
+            - name: WEBUI_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: cluster-secret
+                  key: password
           resources:
             requests:
               cpu: "100m"
