@@ -44,8 +44,11 @@ spec:
             - "--max-batch-tokens"
             - "4096"
           env:
+            # Pin to the RTX 3090 by UUID (toolkit device-name-strategy=uuid) so
+            # cluster workloads never land on the RTX 4070 (the host display card).
+            # The UUID is burned into the card and is stable across PCIe slot moves.
             - name: NVIDIA_VISIBLE_DEVICES
-              value: "all"
+              value: "GPU-b5f155dd-ba4c-e794-5c6e-a34ebda636b1"
             - name: NVIDIA_DRIVER_CAPABILITIES
               value: "compute,utility"
           resources:

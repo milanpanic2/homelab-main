@@ -80,16 +80,16 @@ spec:
               value: "0" # don't build lm_heads int4 -fast variant of the base
             - name: PREFIX_CACHE
               value: "1"
-            - name: VISION # Vision tower / image input
+            - name: VISION
               value: "1"
             - name: CTX
               value: "long" # long arm = --kv-cache-dtype fp8 (fast hardcodes bf16)
             - name: MAX_LEN
-              value: "50000" # fp8 pool (~44K tokens / 93 blocks), fits one 32K request (~58blocks)
+              value: "65536"
             - name: GPU_UTIL
-              value: "0.81"
+              value: "0.95"
             - name: EXTRA_ARGS
-              value: "--max-num-batched-tokens 4096 --kv-cache-memory 3221225472"
+              value: "--max-num-batched-tokens 4096 --kv-cache-memory 5905580032"
             - name: PORT
               value: "18020"
             - name: HOST
@@ -97,7 +97,7 @@ spec:
             - name: VERIFY
               value: "0"
             - name: NVIDIA_VISIBLE_DEVICES
-              value: "all"
+              value: "GPU-b5f155dd-ba4c-e794-5c6e-a34ebda636b1"
             - name: NVIDIA_DRIVER_CAPABILITIES
               value: "compute,utility"
           ports:
