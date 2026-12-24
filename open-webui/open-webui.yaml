@@ -98,6 +98,8 @@ spec:
               value: "/ssl-bundle/ca-bundle.crt"
             - name: SSL_CERT_FILE
               value: "/ssl-bundle/ca-bundle.crt"
+            - name: FORWARDED_ALLOW_IPS
+              value: "*"
           resources:
             requests:
               cpu: "100m"
@@ -142,8 +144,14 @@ kind: Ingress
 metadata:
   name: open-webui
   namespace: apps
+  annotations:
+    cert-manager.io/cluster-issuer: homelab-ca-issuer
 spec:
   ingressClassName: traefik
+  tls:
+    - secretName: open-webui-tls
+      hosts:
+        - chat.homelab.com
   rules:
     - host: chat.homelab.com
       http:
