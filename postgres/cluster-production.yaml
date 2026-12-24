@@ -52,3 +52,15 @@ spec:
   owner: cluster_user
   cluster:
     name: postgresql
+
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: keycloak-db
+  namespace: databases
+spec:
+  name: keycloak
+  owner: cluster_user
+  cluster:
+    name: postgresql

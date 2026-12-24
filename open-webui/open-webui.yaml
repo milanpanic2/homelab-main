@@ -30,7 +30,7 @@ spec:
     spec:
       containers:
         - name: open-webui
-          image: ghcr.io/open-webui/open-webui:main
+          image: ghcr.io/open-webui/open-webui:v0.14.3
           env:
             - name: OPENAI_API_BASE_URL
               value: "http://hyperqwen.vllm.svc:18020/v1"
@@ -41,6 +41,34 @@ spec:
                 secretKeyRef:
                   name: cluster-secret
                   key: password
+            # --- Keycloak OIDC SSO ---
+            - name: WEBUI_URL
+              value: "https://chat.homelab.com"
+            - name: ENABLE_OAUTH_SIGNUP
+              value: "true"
+            - name: OAUTH_MERGE_ACCOUNTS_BY_EMAIL
+              value: "true"
+            - name: OAUTH_PROVIDER_NAME
+              value: "Keycloak"
+            - name: OPENID_PROVIDER_URL
+              value: "https://keycloak.homelab.com/realms/homelab/.well-known/openid-configuration"
+            - name: OAUTH_SCOPES
+              value: "openid email profile"
+            - name: OAUTH_CLIENT_ID
+              value: "open-webui"
+            - name: OAUTH_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: cluster-secret
+                  key: password
+            - name: ENABLE_OAUTH_ROLE_MANAGEMENT
+              value: "true"
+            - name: OAUTH_ROLES_CLAIM
+              value: "roles"
+            - name: OAUTH_ADMIN_ROLES
+              value: "admin"
+            - name: OAUTH_ALLOWED_ROLES
+              value: "user,admin"
           resources:
             requests:
               cpu: "100m"

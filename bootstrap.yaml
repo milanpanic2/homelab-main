@@ -11,9 +11,9 @@ metadata:
   namespace: apps
   annotations:
     reflector.v1.k8s.emberstack.com/reflection-allowed: "true"
-    reflector.v1.k8s.emberstack.com/reflection-allowed-namespaces: "forgejo,databases,monitoring,garage"
+    reflector.v1.k8s.emberstack.com/reflection-allowed-namespaces: "forgejo,databases,monitoring,garage,keycloak"
     reflector.v1.k8s.emberstack.com/reflection-auto-enabled: "true"
-    reflector.v1.k8s.emberstack.com/reflection-auto-namespaces: "forgejo,databases,monitoring,garage"
+    reflector.v1.k8s.emberstack.com/reflection-auto-namespaces: "forgejo,databases,monitoring,garage,keycloak"
 stringData:
   username: cluster_user
   password: kjkszpj # change this
