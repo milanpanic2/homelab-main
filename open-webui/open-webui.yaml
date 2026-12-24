@@ -100,6 +100,8 @@ spec:
               value: "/ssl-bundle/ca-bundle.crt"
             - name: FORWARDED_ALLOW_IPS
               value: "*"
+            - name: ENABLE_LOGIN_FORM
+              value: "false"
           resources:
             requests:
               cpu: "100m"

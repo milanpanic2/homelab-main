@@ -24,6 +24,13 @@ spec:
           description: OpenWebUI / cluster admin
         - name: user
           description: Standard user
+        - name: default-roles-homelab
+          composite: true
+          composites:
+            realm:
+              - offline_access
+              - uma_authorization
+              - user
     clients:
       - clientId: open-webui
         name: Open WebUI
