@@ -1,3 +1,16 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: homelab-ca-bundle
+  namespace: apps
+spec:
+  commonName: open-webui-ca-helper
+  secretName: homelab-ca-bundle
+  issuerRef:
+    name: homelab-ca-issuer
+    kind: ClusterIssuer
+    group: cert-manager.io
+---
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -28,6 +41,18 @@ spec:
       labels:
         app: open-webui
     spec:
+      initContainers:
+        - name: ca-bundle
+          image: ghcr.io/open-webui/open-webui:v0.14.3
+          command:
+            - sh
+            - -c
+            - cat /etc/ssl/certs/ca-certificates.crt /ca/ca.crt > /ssl-bundle/ca-bundle.crt
+          volumeMounts:
+            - name: homelab-ca
+              mountPath: /ca
+            - name: ssl-bundle
+              mountPath: /ssl-bundle
       containers:
         - name: open-webui
           image: ghcr.io/open-webui/open-webui:v0.14.3
@@ -69,6 +94,10 @@ spec:
               value: "admin"
             - name: OAUTH_ALLOWED_ROLES
               value: "user,admin"
+            - name: REQUESTS_CA_BUNDLE
+              value: "/ssl-bundle/ca-bundle.crt"
+            - name: SSL_CERT_FILE
+              value: "/ssl-bundle/ca-bundle.crt"
           resources:
             requests:
               cpu: "100m"
@@ -81,10 +110,20 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /app/backend/data
+            - name: ssl-bundle
+              mountPath: /ssl-bundle
       volumes:
         - name: data
           persistentVolumeClaim:
             claimName: open-webui-data
+        - name: homelab-ca
+          secret:
+            secretName: homelab-ca-bundle
+            items:
+              - key: ca.crt
+                path: ca.crt
+        - name: ssl-bundle
+          emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
