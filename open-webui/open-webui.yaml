@@ -102,6 +102,8 @@ spec:
               value: "*"
             - name: ENABLE_LOGIN_FORM
               value: "false"
+            - name: ENABLE_PERSISTENT_CONFIG
+              value: "false"
           resources:
             requests:
               cpu: "100m"
