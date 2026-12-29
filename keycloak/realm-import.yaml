@@ -54,3 +54,9 @@ spec:
               id.token.claim: "true"
               access.token.claim: "true"
               userinfo.token.claim: "true"
+        - clientId: swagger
+          enabled: true
+          publicClient: true
+          directAccessGrantsEnabled: true
+          standardFlowEnabled: false
+          serviceAccountsEnabled: false
