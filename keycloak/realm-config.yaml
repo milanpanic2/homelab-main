@@ -1,0 +1,163 @@
+---
+# Declarative realm configuration applied on every ArgoCD sync via
+# adorsys/keycloak-config-cli. Unlike KeycloakRealmImport (init-only), this
+# re-applies the full realm/roles/clients definition each run, so edits to the
+# realm JSON below actually take effect on the running Keycloak.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: keycloak-realm-config
+  namespace: keycloak
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+data:
+  homelab.json: |
+    {
+      "realm": "homelab",
+      "enabled": true,
+      "registrationAllowed": true,
+      "resetPasswordAllowed": true,
+      "loginWithEmailAllowed": true,
+      "verifyEmail": false,
+      "roles": {
+        "realm": [
+          { "name": "admin", "description": "OpenWebUI / cluster admin" },
+          { "name": "user", "description": "Standard user" },
+          {
+            "name": "default-roles-homelab",
+            "composite": true,
+            "composites": {
+              "realm": ["offline_access", "uma_authorization", "user"]
+            }
+          }
+        ]
+      },
+      "clients": [
+        {
+          "clientId": "open-webui",
+          "name": "Open WebUI",
+          "protocol": "openid-connect",
+          "publicClient": false,
+          "standardFlowEnabled": true,
+          "directAccessGrantsEnabled": false,
+          "secret": "$(env:OWUI_CLIENT_SECRET)",
+          "redirectUris": ["https://chat.homelab.com/oauth/oidc/callback"],
+          "webOrigins": ["https://chat.homelab.com"],
+          "protocolMappers": [
+            {
+              "name": "realm-roles",
+              "protocol": "openid-connect",
+              "protocolMapper": "oidc-usermodel-realm-role-mapper",
+              "config": {
+                "claim.name": "roles",
+                "jsonType.label": "String",
+                "multivalued": "true",
+                "id.token.claim": "true",
+                "access.token.claim": "true",
+                "userinfo.token.claim": "true"
+              }
+            }
+          ]
+        },
+        {
+          "clientId": "swagger",
+          "enabled": true,
+          "publicClient": true,
+          "directAccessGrantsEnabled": true,
+          "standardFlowEnabled": false,
+          "serviceAccountsEnabled": false,
+          "webOrigins": ["*"]
+        }
+      ]
+    }
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: keycloak-realm-config
+  namespace: keycloak
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 5
+  ttlSecondsAfterFinished: 600
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: keycloak-config-cli
+          image: adorsys/keycloak-config-cli:6.6.0-26.8.1
+          env:
+            - name: KEYCLOAK_URL
+              value: http://keycloak-service:8080
+            - name: KEYCLOAK_USER
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-initial-admin
+                  key: username
+            - name: KEYCLOAK_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-initial-admin
+                  key: password
+            - name: KEYCLOAK_AVAILABILITYCHECK_ENABLED
+              value: "true"
+            - name: KEYCLOAK_AVAILABILITYCHECK_TIMEOUT
+              value: "300s"
+            - name: IMPORT_VARSUBSTITUTION_ENABLED
+              value: "true"
+            - name: IMPORT_FILES_LOCATIONS
+              value: /config/homelab.json
+            # Purely additive: create/update what's in the file, but never
+            # delete resources added by hand in the Keycloak admin UI. Flip any
+            # of these back to "full" to let the file be the source of truth.
+            - name: IMPORT_MANAGED_CLIENT
+              value: no-delete
+            - name: IMPORT_MANAGED_ROLE
+              value: no-delete
+            - name: IMPORT_MANAGED_GROUP
+              value: no-delete
+            - name: IMPORT_MANAGED_AUTHENTICATIONFLOW
+              value: no-delete
+            - name: IMPORT_MANAGED_REQUIREDACTION
+              value: no-delete
+            - name: IMPORT_MANAGED_IDENTITYPROVIDER
+              value: no-delete
+            - name: IMPORT_MANAGED_IDENTITYPROVIDERMAPPER
+              value: no-delete
+            - name: IMPORT_MANAGED_COMPONENT
+              value: no-delete
+            - name: IMPORT_MANAGED_SUBCOMPONENT
+              value: no-delete
+            - name: IMPORT_MANAGED_CLIENTSCOPEMAPPING
+              value: no-delete
+            - name: IMPORT_MANAGED_CLIENTAUTHORIZATIONRESOURCES
+              value: no-delete
+            - name: IMPORT_MANAGED_CLIENTAUTHORIZATIONPOLICIES
+              value: no-delete
+            - name: IMPORT_MANAGED_CLIENTAUTHORIZATIONSCOPES
+              value: no-delete
+            - name: IMPORT_MANAGED_MESSAGEBUNDLES
+              value: no-delete
+            - name: OWUI_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: cluster-secret
+                  key: password
+          volumeMounts:
+            - name: realm-config
+              mountPath: /config
+              readOnly: true
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+      volumes:
+        - name: realm-config
+          configMap:
+            name: keycloak-realm-config
