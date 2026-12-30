@@ -9,6 +9,7 @@ Garage's one-time setup.
 - [Architecture](#architecture)
 - [Bootstrap](#bootstrap)
 - [Garage](#garage)
+- [Keycloak](#keycloak)
 - [Operations](#operations)
   - [ArgoCD](#argocd)
   - [Restart a workload](#restart-a-workload)
@@ -123,6 +124,28 @@ In-cluster endpoint: `http://garage.garage.svc.cluster.local:3900`, region `gara
 Editing the `garage.toml` ConfigMap does not restart the pod — reload with
 `kubectl -n garage rollout restart statefulset garage`. The management UI
 (garage-webui, `argocd-apps/garage-webui.yaml`) is served at `https://garage.homelab.com`.
+
+## Keycloak
+
+Platform identity provider (realm `homelab`), run by the Keycloak Operator and configured
+declaratively by [keycloak-config-cli](https://github.com/adorsys/keycloak-config-cli): a
+re-runnable ArgoCD `PostSync` job applies `keycloak/realm-config.yaml` on every sync
+(additive — `IMPORT_MANAGED_*=no-delete`, so hand-made UI changes survive). It defines the
+realm, roles, groups, clients and the client scopes below.
+
+- **`platform` client scope** — adds a `groups` claim (full paths, e.g.
+  `/transcription/can-transcribe`) plus an audience. Services verify the JWT via JWKS and
+  authorize on group membership, so granular permissions live in each business service, not
+  in the IdP. Attach it to any client that should carry groups.
+- **`swagger` client** — one shared, public dev-login client so any service's Swagger UI can
+  mint a real user token to test endpoints. Backends read the `azp` claim to gate dev access
+  (e.g. require `/shared/developers`). Services that only verify tokens need no client.
+- **Open WebUI** — OIDC login against the realm, using the `roles` claim (`admin`/`user`) for
+  its built-in role mapping.
+
+Roles are coarse, cross-cutting capabilities (`admin`, `user`, manager types); groups are
+per-service, namespaced permissions. New users get the `default-roles-homelab` composite on
+registration.
 
 ## Operations
 

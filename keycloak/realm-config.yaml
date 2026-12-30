@@ -33,6 +33,35 @@ data:
           }
         ]
       },
+      "clientScopes": [
+        {
+          "name": "platform",
+          "protocol": "openid-connect",
+          "protocolMappers": [
+            {
+              "name": "groups",
+              "protocol": "openid-connect",
+              "protocolMapper": "oidc-group-membership-mapper",
+              "config": {
+                "claim.name": "groups",
+                "full.path": "true",
+                "id.token.claim": "true",
+                "access.token.claim": "true",
+                "userinfo.token.claim": "true"
+              }
+            },
+            {
+              "name": "audience",
+              "protocol": "openid-connect",
+              "protocolMapper": "oidc-audience-mapper",
+              "config": {
+                "included.custom.audience": "platform",
+                "access.token.claim": "true"
+              }
+            }
+          ]
+        }
+      ],
       "clients": [
         {
           "clientId": "open-webui",
@@ -58,7 +87,8 @@ data:
                 "userinfo.token.claim": "true"
               }
             }
-          ]
+          ],
+          "defaultClientScopes": ["web-origins", "acr", "roles", "profile", "basic", "email", "platform"]
         },
         {
           "clientId": "swagger",
@@ -67,7 +97,16 @@ data:
           "directAccessGrantsEnabled": true,
           "standardFlowEnabled": false,
           "serviceAccountsEnabled": false,
-          "webOrigins": ["*"]
+          "webOrigins": ["*"],
+          "defaultClientScopes": ["web-origins", "acr", "roles", "profile", "basic", "email", "platform"]
+        }
+      ],
+      "groups": [
+        {
+          "name": "shared",
+          "subGroups": [
+            { "name": "developers" }
+          ]
         }
       ]
     }
