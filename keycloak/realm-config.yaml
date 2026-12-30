@@ -8,9 +8,6 @@ kind: ConfigMap
 metadata:
   name: keycloak-realm-config
   namespace: keycloak
-  annotations:
-    argocd.argoproj.io/hook: PostSync
-    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
 data:
   homelab.json: |
     {

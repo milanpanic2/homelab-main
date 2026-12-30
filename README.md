@@ -147,6 +147,13 @@ Roles are coarse, cross-cutting capabilities (`admin`, `user`, manager types); g
 per-service, namespaced permissions. New users get the `default-roles-homelab` composite on
 registration.
 
+The config-cli job only runs on a sync. If the client scopes or groups are missing, force the
+keycloak app to re-sync, which re-runs the job:
+
+```bash
+kubectl -n argocd patch application keycloak --type merge -p '{"operation": {"sync": {}}}'
+```
+
 ## Operations
 
 ### ArgoCD
